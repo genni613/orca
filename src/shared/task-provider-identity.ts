@@ -72,6 +72,8 @@ export function normalizeTaskProviderIdentity(
         teamId: normalizeNonEmptyString(raw.teamId),
         teamKey: normalizeNonEmptyString(raw.teamKey)
       }
+    case 'meegle':
+      return null
     case 'jira':
       return {
         provider,
@@ -110,12 +112,14 @@ export function isStoredTaskProviderIdentity(provider: TaskProvider, identity: u
       return ['workspaceId', 'workspaceName', 'teamId', 'teamKey'].every((key) =>
         isNullableOptionalString(raw[key])
       )
+    case 'meegle':
+      return false
     case 'jira':
       return ['siteId', 'siteUrl', 'projectKey'].every((key) => isNullableOptionalString(raw[key]))
   }
 }
 
-const TASK_PROVIDER_IDENTITY_FIELDS: Record<TaskProvider, readonly string[]> = {
+const TASK_PROVIDER_IDENTITY_FIELDS: Record<TaskProviderIdentity['provider'], readonly string[]> = {
   github: ['owner', 'repo', 'host'],
   gitlab: ['projectId', 'namespace', 'project', 'webUrl'],
   linear: ['workspaceId', 'workspaceName', 'teamId', 'teamKey'],

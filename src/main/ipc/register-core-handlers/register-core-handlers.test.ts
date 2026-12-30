@@ -386,6 +386,8 @@ vi.mock('../linear', () => ({
   registerLinearHandlers: registerLinearHandlersMock
 }))
 
+vi.mock('../meegle', () => ({ registerMeegleHandlers: vi.fn() }))
+
 vi.mock('../jira', () => ({
   registerJiraHandlers: registerJiraHandlersMock
 }))

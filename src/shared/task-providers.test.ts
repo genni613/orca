@@ -8,6 +8,13 @@ import {
 } from './task-providers'
 
 describe('task providers', () => {
+  it('supports Feishu as a default source and respects hiding it', () => {
+    expect(
+      filterAvailableTaskProviders(['meegle'], { gitlabInstalled: false, linearConnected: false })
+    ).toEqual(['meegle'])
+    expect(resolveVisibleTaskProvider('meegle', ['github'])).toBe('github')
+    expect(resolveVisibleTaskProvider('meegle', ['github', 'meegle'])).toBe('meegle')
+  })
   it('normalizes provider lists while preserving supported order', () => {
     expect(normalizeVisibleTaskProviders(['gitlab', 'unknown', 'gitlab', 'linear'])).toEqual([
       'gitlab',
@@ -16,7 +23,13 @@ describe('task providers', () => {
   })
 
   it('falls back to all providers when none are visible', () => {
-    expect(normalizeVisibleTaskProviders([])).toEqual(['github', 'gitlab', 'linear', 'jira'])
+    expect(normalizeVisibleTaskProviders([])).toEqual([
+      'github',
+      'gitlab',
+      'linear',
+      'jira',
+      'meegle'
+    ])
   })
 
   it('restores a valid saved default when provider settings drifted', () => {

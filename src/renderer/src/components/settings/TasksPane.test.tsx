@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { TaskProvider } from '../../../../shared/task-providers'
 import type { TaskProviderReadiness } from './task-source-setup-state'
+import { useMeegleState } from '../use-meegle-connection'
 import { TasksPane } from './TasksPane'
 
 const mocks = vi.hoisted(() => ({
@@ -137,6 +138,7 @@ describe('TasksPane', () => {
         skillChecking: false,
         visible: true
       },
+      meegle: { connected: false, checking: false, visible: false },
       jira: { connected: false, checking: false, visible: false }
     }
   })
@@ -152,9 +154,31 @@ describe('TasksPane', () => {
     container = null
   })
 
+  it('offers browser authorization only when needed and keeps local disconnect explicit', async () => {
+    const pane = await renderInteractivePane()
+    const display = async (state: 'login' | 'disconnected' | 'missing' | undefined) => {
+      await act(async () => {
+        useMeegleState.setState({ info: state ? { state } : undefined })
+      })
+    }
+    try {
+      await display('login')
+      expect(pane.textContent).toContain('Authorize in browser')
+      await display('disconnected')
+      expect(pane.textContent).toContain('Reconnect')
+      expect(pane.textContent).not.toContain('Authorize in browser')
+      await display('missing')
+      expect(pane.textContent).toContain('Unlock system secure storage')
+    } finally {
+      await display(undefined)
+    }
+  })
+
   it('frames Task Sources as a guided setup hub, not visibility-only toggles', () => {
     const markup = renderPane()
 
+    expect(markup).toContain('Feishu Project')
+    expect(markup).toContain('tasks-meegle')
     expect(markup).toContain('Task management setup')
     expect(markup).toContain('Linear also needs the agent skill')
     expect(markup).toContain(INCOMPLETE_BANNER)

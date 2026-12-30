@@ -15,6 +15,7 @@ import {
 import { translate } from '@/i18n/i18n'
 
 type TaskSourceProviderCardProps = {
+  id?: string
   icon: ReactNode
   name: string
   description: string
@@ -69,6 +70,7 @@ function getSetupStatusLabel(status: TaskProviderSetupStatus): string {
 }
 
 export function TaskSourceProviderCard({
+  id,
   icon,
   name,
   description,
@@ -95,7 +97,11 @@ export function TaskSourceProviderCard({
   const setupId = useId()
 
   return (
-    <div className="rounded-xl border border-border/60 bg-card/30">
+    <div
+      id={id}
+      data-settings-section={id}
+      className="rounded-xl border border-border/60 bg-card/30"
+    >
       <div className="flex flex-wrap items-start gap-3 p-3.5">
         <span
           className={cn(

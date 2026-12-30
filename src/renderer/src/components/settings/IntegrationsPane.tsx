@@ -1,3 +1,4 @@
+import { MeegleIntegrationCard } from './MeegleSetup'
 import {
   AzureDevOpsIntegrationCard,
   BitbucketIntegrationCard,
@@ -51,6 +52,7 @@ export function IntegrationsPane(): React.JSX.Element {
         <div className="space-y-3">
           <LinearIntegrationCard />
           <JiraIntegrationCard />
+          <MeegleIntegrationCard />
         </div>
       </section>
     </div>

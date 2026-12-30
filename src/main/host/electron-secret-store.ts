@@ -6,6 +6,16 @@ import type { SecretStore } from '../../shared/secret-store'
  * `electron.safeStorage`, which seals against the OS keychain.
  */
 export class ElectronSecretStore implements SecretStore {
+  readonly asyncKeychain =
+    process.platform === 'darwin'
+      ? {
+          isEncryptionAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+          encryptString: (value: string) => safeStorage.encryptStringAsync(value),
+          decryptString: async (cipher: Buffer) =>
+            (await safeStorage.decryptStringAsync(cipher)).result
+        }
+      : undefined
+
   isEncryptionAvailable(): boolean {
     return safeStorage.isEncryptionAvailable()
   }

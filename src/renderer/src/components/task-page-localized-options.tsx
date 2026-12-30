@@ -1,5 +1,5 @@
 import React from 'react'
-import { Github, Gitlab, LayoutGrid, List } from 'lucide-react'
+import { Send, Github, Gitlab, LayoutGrid, List } from 'lucide-react'
 
 import { JiraIcon } from '@/components/icons/JiraIcon'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -126,6 +126,11 @@ export const getSourceOptions = createLocalizedCatalog((): SourceOption[] => [
     id: 'linear',
     label: translate('auto.components.TaskPage.8675cd6188', 'Linear'),
     Icon: ({ className }) => <LinearIcon className={className} />
+  },
+  {
+    id: 'meegle',
+    label: translate('meegle.name', 'Feishu Project'),
+    Icon: ({ className }) => <Send className={className} />
   },
   {
     id: 'jira',

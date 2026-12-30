@@ -1,3 +1,5 @@
+import type { AssistantApi } from '../shared/feishu-assistant'
+import type { MeegleApi } from '../shared/meegle'
 import type {
   ClaudeAccountsApi,
   CodexAccountsApi,
@@ -92,6 +94,8 @@ export type PreloadApi = {
   gl: GitLabApi
   bitbucket: BitbucketApi
   linear: LinearApi
+  feishuAssistant?: AssistantApi
+  meegle?: MeegleApi
   jira: JiraApi
   starNag: StarNagApi
   telemetryTrack: TelemetryApi['telemetryTrack']

@@ -1,3 +1,4 @@
+import { useMeegleConnection } from '../use-meegle-connection'
 import { useMemo } from 'react'
 import type { TaskProvider } from '../../../../shared/task-providers'
 import {
@@ -15,6 +16,7 @@ import type { TaskProviderReadiness } from './task-source-setup-state'
 export function useTaskSourceProviderReadiness(
   visibleProviders: readonly TaskProvider[]
 ): Record<TaskProvider, TaskProviderReadiness> {
+  const { info, pending } = useMeegleConnection()
   const settings = useAppStore((s) => s.settings)
   const preflightStatus = useAppStore((s) => s.preflightStatus)
   const preflightStatusChecked = useAppStore((s) => s.preflightStatusChecked)
@@ -87,6 +89,12 @@ export function useTaskSourceProviderReadiness(
         skillUnverifiable: linearSkillUnverifiable,
         visible: visible.has('linear')
       },
+      meegle: {
+        connected: info?.state === 'connected',
+        checking: !!pending,
+        unavailable: info?.state === 'missing' || info?.state === 'error',
+        visible: visible.has('meegle')
+      },
       jira: {
         connected: jiraConnected,
         checking: jiraChecking,
@@ -94,6 +102,8 @@ export function useTaskSourceProviderReadiness(
       }
     }
   }, [
+    info,
+    pending,
     githubConnected,
     gitlabConnected,
     jiraChecking,

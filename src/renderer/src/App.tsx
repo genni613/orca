@@ -1,3 +1,4 @@
+import { FeishuAssistantAlerts } from './components/FeishuAssistantAlerts'
 import { useCallback, useEffect } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -101,6 +102,7 @@ function App(): React.JSX.Element {
             <BrowserWebAuthnAccountDialog />
           </LinkRoutingPreferenceDialogProvider>
         </ConfirmationDialogProvider>
+        <FeishuAssistantAlerts />
         <Toaster closeButton toastOptions={{ className: 'font-sans text-sm' }} />
       </TooltipProvider>
       <SkillFreshnessNudge />

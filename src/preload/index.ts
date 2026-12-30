@@ -1,3 +1,5 @@
+import type { Board as MeegleBoard } from '../shared/meegle'
+import type { AssistantState, ProjectActivity } from '../shared/feishu-assistant'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { PreloadApi } from './api-types'
 import { installBrowserFindListener } from './preload-runtime-support'
@@ -122,6 +124,42 @@ const api = {
   gl: glApiBridge,
   bitbucket: bitbucketApi,
   linear: linearApi,
+  feishuAssistant: {
+    request: (action) => ipcRenderer.invoke('meegle:assistant', action),
+    subscribe: (callback) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        payload: { state: AssistantState; alert?: ProjectActivity }
+      ) => callback(payload.state, payload.alert)
+      ipcRenderer.on('meegle:assistant-state', handler)
+      return () => ipcRenderer.removeListener('meegle:assistant-state', handler)
+    }
+  },
+  meegle: {
+    titles: (scope, keys) => ipcRenderer.invoke('meegle:titles', scope, keys),
+    botWorkspaces: (scope, id) => ipcRenderer.invoke('meegle:bot-workspaces', scope, id),
+    bots: (scope, id) => ipcRenderer.invoke('meegle:bots', scope, id),
+    handoff: (scope, id, bot, body) => ipcRenderer.invoke('meegle:handoff', scope, id, bot, body),
+    connection: (action, key) => ipcRenderer.invoke('meegle:connection', action, key),
+    canWarm: () => ipcRenderer.invoke('meegle:can-warm'),
+    board: async (key, search, preview, force) => {
+      if (!preview) {
+        return ipcRenderer.invoke('meegle:board', key, search)
+      }
+      const token = crypto.randomUUID()
+      const channel = `meegle:preview:${token}`
+      const handler = (_: Electron.IpcRendererEvent, board: MeegleBoard) => preview(board)
+      ipcRenderer.on(channel, handler)
+      try {
+        return await ipcRenderer.invoke('meegle:board', key, search, token, force)
+      } finally {
+        ipcRenderer.removeListener(channel, handler)
+      }
+    },
+    more: (scope) => ipcRenderer.invoke('meegle:more', scope),
+    detail: (scope, id) => ipcRenderer.invoke('meegle:detail', scope, id),
+    documents: (scope, id) => ipcRenderer.invoke('meegle:documents', scope, id)
+  },
   jira: jiraApi,
   starNag: starNagApi,
   telemetryTrack: telemetryTrackApi,

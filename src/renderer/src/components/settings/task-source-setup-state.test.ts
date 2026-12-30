@@ -27,6 +27,7 @@ function buildReadiness(
       skillChecking: false,
       visible: true
     },
+    meegle: { connected: false, checking: false, visible: false },
     jira: { connected: true, checking: false, visible: true }
   }
   for (const provider of ORDER) {

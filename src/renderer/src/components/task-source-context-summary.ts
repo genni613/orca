@@ -47,6 +47,8 @@ export function getTaskSourceContextSummary(args: {
   jiraSiteName?: string | null
 }): TaskSourceContextSummary {
   switch (args.provider) {
+    case 'meegle':
+      return { label: args.providerLabel, title: args.providerLabel }
     case 'github':
     case 'gitlab':
       return getRepoBackedTaskSourceSummary(args)

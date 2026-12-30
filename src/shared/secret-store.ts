@@ -11,6 +11,12 @@
  */
 
 export type SecretStore = {
+  // Only hosts with OS-backed protection may offer this non-blocking path.
+  asyncKeychain?: {
+    isEncryptionAvailable(): Promise<boolean>
+    encryptString(value: string): Promise<Buffer>
+    decryptString(cipher: Buffer): Promise<string>
+  }
   isEncryptionAvailable(): boolean
   encryptString(plainText: string): Buffer
   decryptString(cipher: Buffer): string

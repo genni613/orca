@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Github, Gitlab } from 'lucide-react'
+import { MeegleSetup, meegleName, localDescription } from './MeegleSetup'
+import { Send, Github, Gitlab } from 'lucide-react'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { TaskProvider } from '../../../../shared/task-providers'
 import {
@@ -77,6 +78,15 @@ const PROVIDER_META: Record<
       )
     },
     Icon: ({ className }) => <LinearIcon className={className} />
+  },
+  meegle: {
+    get label() {
+      return meegleName()
+    },
+    get description() {
+      return localDescription()
+    },
+    Icon: ({ className }) => <Send className={className} />
   },
   jira: {
     get label() {
@@ -199,13 +209,14 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
             return (
               <TaskSourceProviderCard
                 key={provider}
+                id={provider === 'meegle' ? 'tasks-meegle' : undefined}
                 icon={<Icon className="size-4" />}
                 name={meta.label}
                 description={meta.description}
                 readiness={readiness}
                 visible={visible}
                 canHide={canHide}
-                defaultExpanded={autoExpandedProvider === provider}
+                defaultExpanded={autoExpandedProvider === provider || provider === 'meegle'}
                 onToggleVisible={() => toggleProvider(provider)}
               >
                 {provider === 'linear' ? (
@@ -216,6 +227,12 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
                     canHide={canHide}
                     onToggleVisible={() => toggleProvider('linear')}
                     onOpenIntegrations={() => openIntegrations(LINEAR_INTEGRATION_SECTION_ID)}
+                  />
+                ) : provider === 'meegle' ? (
+                  <MeegleSetup
+                    visible={visible}
+                    canHide={canHide}
+                    onToggleVisible={() => toggleProvider('meegle')}
                   />
                 ) : provider === 'jira' ? (
                   <JiraSetupSteps
@@ -248,7 +265,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
         <p className="text-xs text-muted-foreground">
           {translate(
             'auto.components.settings.TasksPane.integrationsHint',
-            'Credentials for all providers also live under'
+            'Manage Linear and Jira credentials under'
           )}{' '}
           <Button
             type="button"
