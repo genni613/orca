@@ -1,3 +1,4 @@
+import { Checklists, type Checks } from './MeegleTesting'
 import { MeegleGroup } from './MeegleGroup'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -79,12 +80,14 @@ function DocumentBody({ text }: { text: string }) {
 }
 
 export function Requirement({
+  checks,
   account,
   space,
   item,
   docs,
   board
 }: {
+  checks?: Checks
   account: string
   space: string
   item: Detail
@@ -162,6 +165,7 @@ export function Requirement({
       </div>
       <MeegleGroup account={account} space={space} scope={board.scope} id={item.id} />
       <MeegleProjects projects={projects} />
+      {checks && <Checklists checks={checks} id={item.id} />}
       {!item.summaryDoc && (
         <>
           <h3 className="text-sm font-semibold">需求描述</h3>

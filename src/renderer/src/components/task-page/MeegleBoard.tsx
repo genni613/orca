@@ -1,3 +1,4 @@
+import { checkStatus, type Checks } from './MeegleTesting'
 import { useMeegleTitles } from './use-meegle-titles'
 import { useState } from 'react'
 import {
@@ -81,6 +82,7 @@ function schedule(item: Item, board: Board) {
   return { item, plan, today: !!plan && current(plan) }
 }
 export function MeegleBoard({
+  checks,
   board,
   searching,
   selected,
@@ -88,6 +90,7 @@ export function MeegleBoard({
   busy,
   more
 }: {
+  checks?: Checks
   board: Board
   searching: boolean
   selected: string
@@ -269,6 +272,12 @@ export function MeegleBoard({
                           </span>
                         ))}
                       </span>
+                      {checkStatus(checks, item.id) && (
+                        <span className="text-xs text-callout-important">
+                          提测 · {checkStatus(checks, item.id)}
+                          {checks?.error ? '（上次）' : ''}
+                        </span>
+                      )}
                       {plan && (
                         <span
                           className={cn(

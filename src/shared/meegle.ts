@@ -5,7 +5,11 @@ export type ProjectLink = {
   source: string
 }
 
-export type Space = { key: string; name: string }
+export type Space = { key: string; name: string; slug?: string }
+export type TestingChecklist = Pick<Item, 'id' | 'title' | 'status'> & {
+  url?: string
+  stories: string[]
+}
 
 export type Item = {
   id: string
@@ -89,6 +93,7 @@ export type BotWorkspace = {
 }
 export type BotWorkspaceReport = { tracking: boolean; rows: BotWorkspace[]; incomplete?: boolean }
 export type MeegleApi = {
+  checklists: (scope: string) => Promise<Result<TestingChecklist[]>>
   botWorkspaces: (scope: string, id: string) => Promise<Result<BotWorkspaceReport>>
   titles: (scope: string, keys: string[]) => Promise<Result<Record<string, string>>>
   bots: (scope: string, id: string) => Promise<Result<LocalBot[]>>

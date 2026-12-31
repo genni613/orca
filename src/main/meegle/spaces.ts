@@ -43,7 +43,8 @@ export async function spaces(read: ReadProject, key?: string): Promise<Space[]> 
   )
   return list.map((p) => ({
     key: required(p.project_key ?? p.key),
-    name: required(p.project_name ?? p.name)
+    name: required(p.project_name ?? p.name),
+    slug: text(p.simple_name) || undefined
   }))
 }
 
@@ -61,7 +62,10 @@ export async function storyType(read: ReadProject, project_key: string) {
   if (!story || !key(story)) {
     throw new Notice('未识别到需求类型，请检查空间配置。')
   }
-  return key(story)
+  const check = types.find(
+    (t) => text(t.type_name ?? t.work_item_type_name ?? t.name) === '提测清单'
+  )
+  return { story: key(story), checklist: check && key(check) }
 }
 
 export async function schema(

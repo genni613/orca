@@ -1,3 +1,5 @@
+import { useMeegleSection } from './use-meegle-section'
+import { Checklists } from './MeegleTesting'
 import { GroupActivityList } from './MeegleGroup'
 import { useAssistant } from '../use-feishu-assistant'
 import { meegleReads } from '../meegle-reads'
@@ -214,6 +216,7 @@ export function MeegleTasks({
       }
     )
   }
+  const checks = useMeegleSection(board?.partial ? undefined : board?.scope, api.checklists)
   const preview = board?.items.find((i) => i.id === selected)
   return (
     <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3">
@@ -249,6 +252,16 @@ export function MeegleTasks({
         </Button>
       </div>
       <GroupActivityList account={account} space={space} onSelect={openAlert} />
+      {!selected && !searching && board?.current && !board.partial && (
+        <details className="text-xs">
+          <summary className="cursor-pointer">
+            我的提测清单 · {checks.error ? '读取异常' : (checks.data?.length ?? '读取中')}
+          </summary>
+          <div className="max-h-52 scrollbar-sleek overflow-y-auto py-2">
+            <Checklists checks={checks} />
+          </div>
+        </details>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -279,6 +292,7 @@ export function MeegleTasks({
           }
         >
           <MeegleBoard
+            checks={checks}
             key={board.partial ? 'partial' : 'full'}
             board={board}
             searching={searching}
@@ -325,6 +339,7 @@ export function MeegleTasks({
               </Button>
               {item ? (
                 <Requirement
+                  checks={checks}
                   account={account}
                   space={space}
                   item={item}

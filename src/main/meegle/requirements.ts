@@ -105,14 +105,7 @@ function item(raw: Row, space: Space, config: Schema): Item {
   }
 }
 
-export async function list(
-  read: ReadProject,
-  space: Space,
-  config: Schema,
-  user: string,
-  search: string,
-  cursor?: Cursor
-) {
+export async function mqlPage(read: ReadProject, space: Space, mql: string, cursor?: Cursor) {
   const page = cursor?.page ?? 1
   const result = record(
     await read('workitem query', {
@@ -122,7 +115,7 @@ export async function list(
             session_id: cursor.session,
             group_pagination_list: [{ group_id: cursor.group, page_num: page }]
           }
-        : { mql: query(space, config, search) })
+        : { mql })
     })
   )
   // Only the initial MQL response carries group metadata and the session.
@@ -135,11 +128,11 @@ export async function list(
       result.search_status_info === null &&
       Object.keys(record(result.data)).length === 0
     ) {
-      return { items: [] }
+      return { records: [], count: 0 }
     }
     const groups = rows(result)
     if (!groups.length) {
-      return { items: [] }
+      return { records: [], count: 0 }
     }
     if (groups.length !== 1) {
       throw malformed()
@@ -150,7 +143,7 @@ export async function list(
       throw malformed()
     }
     if (count === 0) {
-      return { items: [] }
+      return { records: [], count: 0 }
     }
     group = required(rows(meta, 'group_infos')[0]?.group_id)
   }
@@ -161,6 +154,27 @@ export async function list(
   if (!records.length) {
     throw malformed()
   }
+  const next =
+    count > page * 50
+      ? { page: page + 1, session: cursor?.session ?? required(result.session_id), group, count }
+      : undefined
+  return { records, next, count }
+}
+
+export async function list(
+  read: ReadProject,
+  space: Space,
+  config: Schema,
+  user: string,
+  search: string,
+  cursor?: Cursor
+) {
+  const { records, next } = await mqlPage(
+    read,
+    space,
+    cursor ? '' : query(space, config, search),
+    cursor
+  )
   const items = records.map((row) => {
     const values: Row = {}
     const roles = new Set<string>()
@@ -191,10 +205,6 @@ export async function list(
       roles: config.roles.filter((role) => roles.has(role))
     }
   })
-  const next =
-    count > page * 50
-      ? { page: page + 1, session: cursor?.session ?? required(result.session_id), group, count }
-      : undefined
   return { items, next }
 }
 

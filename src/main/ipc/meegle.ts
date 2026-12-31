@@ -1,3 +1,5 @@
+import { changed, protect } from './meegle-session'
+import { checklists } from '../meegle/testing-checklists'
 import { cards, previewBoard } from '../meegle/board-preview'
 import { isTrustedUIRenderer } from './ui'
 import { registerAssistant, selectAssistantAccount } from './feishu-assistant'
@@ -6,13 +8,13 @@ import { registerMeegleHandoff } from './meegle-handoff'
 import { botWorkspaces } from '../meegle/bot-workspaces'
 import { localBots } from '../meegle/bot-handoff'
 import { ipcMain, shell, type WebContents } from 'electron'
-import { canWarm, connection, assertConnected, assertEnabled } from '../meegle/connection'
-import type { ConnectionAction, Connection, Board, Result, Space } from '../../shared/meegle'
+import { canWarm, connection, assertConnected } from '../meegle/connection'
+import type { ConnectionAction, Connection, Board, Space } from '../../shared/meegle'
 import { readMcp as read, Notice } from '../meegle/mcp'
 import { identity, type Identity } from '../meegle/spaces'
 import { brief, list, type Cursor } from '../meegle/requirements'
 import { detail } from '../meegle/detail'
-import { preflight, startBoard, takeStart, type BoardConfig } from '../meegle/board-start'
+import { startBoard, takeStart, type BoardConfig } from '../meegle/board-start'
 import { documentFields, descriptionCards, loadPrds } from '../meegle/prd'
 import { documentTitles, larkAccount, noDocumentAccess, fetchDoc } from '../meegle/lark-documents'
 
@@ -29,29 +31,6 @@ type Session = {
 const connections = new WeakMap<WebContents, Extract<Connection, { state: 'connected' }>>()
 const latestBoard = new WeakMap<WebContents, symbol>()
 const sessions = new WeakMap<WebContents, Session>()
-const changed = () => new Notice('账号或空间已变化，请刷新需求列表。', 'changed')
-
-async function protect<T>(
-  load: (me: Identity) => Promise<T>,
-  verified?: Identity
-): Promise<Result<T>> {
-  try {
-    assertEnabled()
-    const me = verified ?? (await preflight())
-    assertConnected(me.key)
-    const value = await load(me)
-    if ((await identity(read)).key !== me.key) {
-      throw changed()
-    }
-    assertConnected(me.key)
-    return { value }
-  } catch (error) {
-    return error instanceof Notice
-      ? { error: error.message, reset: ['login', 'changed', 'access'].includes(error.reason) }
-      : { error: '读取飞书项目失败，请刷新重试。', reset: false }
-  }
-}
-
 function readItem(s: Session, id: string) {
   const pending = s.pending.get(id)
   if (pending) {
@@ -207,6 +186,14 @@ export function registerMeegleHandlers(): void {
       }
       return result
     }
+  )
+  ipcMain.handle('meegle:checklists', ({ sender }, scope: string) =>
+    protect(async (me) => {
+      const s = sessionFor(sender, me, scope)
+      const result = await checklists(read, s.space, s.metadata.types)
+      sessionFor(sender, me, scope)
+      return result
+    })
   )
   ipcMain.handle('meegle:more', ({ sender }, scope: string) =>
     protect(async (me) => {

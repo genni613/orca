@@ -136,6 +136,7 @@ const api = {
     }
   },
   meegle: {
+    checklists: (scope) => ipcRenderer.invoke('meegle:checklists', scope),
     titles: (scope, keys) => ipcRenderer.invoke('meegle:titles', scope, keys),
     botWorkspaces: (scope, id) => ipcRenderer.invoke('meegle:bot-workspaces', scope, id),
     bots: (scope, id) => ipcRenderer.invoke('meegle:bots', scope, id),

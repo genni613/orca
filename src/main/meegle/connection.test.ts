@@ -129,7 +129,7 @@ it('keeps the immediate board preflight in main for one use and one space only',
   expect(JSON.stringify(result)).not.toContain('first')
   const start = takeStart(result, 'a')
   expect(start?.owner.user).toBe('first')
-  expect(await start?.type).toBe('story')
+  expect(await start?.type).toMatchObject({ story: 'story' })
   expect(takeStart(result, 'a')).toBeUndefined()
   const other = await connection('restore')
   if (other.state !== 'connected') {

@@ -6,11 +6,12 @@ import { statusNames, weekFor } from './schedule'
 import { scheduleFailure } from './board-preview'
 
 type Connected = Extract<Connection, { state: 'connected' }>
-type Start = { owner: Identity; at: number; type?: Promise<string> }
+type WorkItemTypes = Awaited<ReturnType<typeof storyType>>
+type Start = { owner: Identity; at: number; type?: Promise<WorkItemTypes> }
 const starts = new WeakMap<Connected, Start>()
 
 // The connection object stays in main. Its renderer copy cannot supply an identity.
-export function rememberStart(info: Connected, owner: Identity, type?: Promise<string>) {
+export function rememberStart(info: Connected, owner: Identity, type?: Promise<WorkItemTypes>) {
   starts.set(info, { owner, at: performance.now(), type })
 }
 export function takeStart(info: Connected | undefined, key?: string) {
@@ -27,6 +28,7 @@ export function takeStart(info: Connected | undefined, key?: string) {
 export type BoardConfig = {
   account: string
   spaceKey: string
+  types: WorkItemTypes
   config: Schema
   configTime: number
   names?: Map<string, string>
@@ -35,7 +37,7 @@ export async function startBoard(
   me: Identity,
   space: string,
   previous?: BoardConfig,
-  preparedType?: Promise<string>
+  preparedType?: Promise<WorkItemTypes>
 ) {
   const cached =
     previous?.account === me.key &&
@@ -43,7 +45,8 @@ export async function startBoard(
     performance.now() - previous.configTime < 30 * 60000
       ? previous
       : undefined
-  const type = cached?.config.type ?? (await (preparedType ?? storyType(read, space)))
+  const types = cached?.types ?? (await (preparedType ?? storyType(read, space)))
+  const type = types.story
   let names = cached?.names
   const pending = weekFor(read, space, me.user, type, 0, async () => {
     if (!names) {
@@ -55,6 +58,7 @@ export async function startBoard(
   void pending.catch(() => undefined)
   const config = cached?.config ?? (await schema(read, space, type))
   const metadata: BoardConfig = {
+    types,
     config,
     account: me.key,
     spaceKey: space,
