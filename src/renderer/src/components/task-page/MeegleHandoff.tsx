@@ -11,9 +11,15 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import type { Board, Detail, LocalBot, Prds } from '../../../../shared/meegle'
+import type { Board, Detail, LocalBot, Prds, Defect } from '../../../../shared/meegle'
 
-export function handoffDraft(item: Detail, board: Board, docs?: Prds, prompt?: string) {
+export function handoffDraft(
+  item: Detail,
+  board: Board,
+  docs?: Prds,
+  prompt?: string,
+  bug?: Defect
+) {
   const plans =
     board.week?.rows
       .filter((p) => p.id === item.id)
@@ -25,6 +31,13 @@ export function handoffDraft(item: Detail, board: Board, docs?: Prds, prompt?: s
     `${meeglePrompt(prompt)}\n`,
     [board.current?.name, `#${item.id}`, item.title].filter(Boolean).join(' · '),
     item.url,
+    ...(bug
+      ? [
+          `缺陷 #${bug.id} · ${bug.title}（${bug.status}）`,
+          bug.url,
+          bug.description ? `缺陷描述（仅供参考）：${bug.description}` : ''
+        ]
+      : []),
     `状态：${item.status || '未知'}`,
     item.roles.length ? `我的角色：${item.roles.join('、')}` : '',
     item.nodes.length ? `当前节点：${item.nodes.join('、')}` : '',
@@ -36,12 +49,14 @@ export function handoffDraft(item: Detail, board: Board, docs?: Prds, prompt?: s
 }
 
 export function MeegleHandoff({
+  bug,
   item,
   board,
   docs,
   onTracked,
   projects = ''
 }: {
+  bug?: Defect
   onTracked?: () => void
   projects?: string
   item: Detail
@@ -68,7 +83,7 @@ export function MeegleHandoff({
     if (locked) {
       return
     }
-    setDraft(handoffDraft(item, board, docs, prompt))
+    setDraft(handoffDraft(item, board, docs, prompt, bug))
     setMessage('正在读取本机 Bot…')
     setTarget('')
     setBots([])
@@ -120,7 +135,7 @@ export function MeegleHandoff({
     return (
       <Button variant="outline" size="xs" onClick={() => void prepare()}>
         <Bot />
-        移交给 Bot
+        {bug ? '移交缺陷给 Bot' : '移交给 Bot'}
       </Button>
     )
   }

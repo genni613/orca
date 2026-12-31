@@ -1,4 +1,5 @@
 import { changed, protect } from './meegle-session'
+import { assignedDefects, linkedDefects } from '../meegle/defects'
 import { checklists } from '../meegle/testing-checklists'
 import { cards, previewBoard } from '../meegle/board-preview'
 import { isTrustedUIRenderer } from './ui'
@@ -187,14 +188,19 @@ export function registerMeegleHandlers(): void {
       return result
     }
   )
-  ipcMain.handle('meegle:checklists', ({ sender }, scope: string) =>
-    protect(async (me) => {
-      const s = sessionFor(sender, me, scope)
-      const result = await checklists(read, s.space, s.metadata.types)
-      sessionFor(sender, me, scope)
-      return result
-    })
-  )
+  function section<T>(channel: string, load: (s: Session, me: Identity) => Promise<T>) {
+    ipcMain.handle(channel, ({ sender }, scope: string) =>
+      protect(async (me) => {
+        const s = sessionFor(sender, me, scope)
+        const result = await load(s, me)
+        sessionFor(sender, me, scope)
+        return result
+      })
+    )
+  }
+  section('meegle:checklists', (s) => checklists(read, s.space, s.metadata.types))
+  section('meegle:assigned-defects', (s, me) => assignedDefects(read, s.space, me.user))
+  section('meegle:linked-defects', (s, me) => linkedDefects(read, s.space, me.user, [...s.ids]))
   ipcMain.handle('meegle:more', ({ sender }, scope: string) =>
     protect(async (me) => {
       const s = sessionFor(sender, me, scope)

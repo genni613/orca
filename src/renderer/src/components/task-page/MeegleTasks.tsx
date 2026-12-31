@@ -1,3 +1,4 @@
+import { MyDefects } from './MeegleDefects'
 import { useMeegleSection } from './use-meegle-section'
 import { Checklists } from './MeegleTesting'
 import { GroupActivityList } from './MeegleGroup'
@@ -216,7 +217,10 @@ export function MeegleTasks({
       }
     )
   }
-  const checks = useMeegleSection(board?.partial ? undefined : board?.scope, api.checklists)
+  const scope = board?.partial ? undefined : board?.scope
+  const checks = useMeegleSection(scope, api.checklists)
+  const assigned = useMeegleSection(scope, api.assignedDefects)
+  const defects = useMeegleSection(scope, api.linkedDefects, 120000, board?.items.length)
   const preview = board?.items.find((i) => i.id === selected)
   return (
     <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3">
@@ -253,14 +257,17 @@ export function MeegleTasks({
       </div>
       <GroupActivityList account={account} space={space} onSelect={openAlert} />
       {!selected && !searching && board?.current && !board.partial && (
-        <details className="text-xs">
-          <summary className="cursor-pointer">
-            我的提测清单 · {checks.error ? '读取异常' : (checks.data?.length ?? '读取中')}
-          </summary>
-          <div className="max-h-52 scrollbar-sleek overflow-y-auto py-2">
-            <Checklists checks={checks} />
-          </div>
-        </details>
+        <div className="space-y-2">
+          <MyDefects assigned={assigned} onSelect={openAlert} />
+          <details className="text-xs">
+            <summary className="cursor-pointer">
+              我的提测清单 · {checks.error ? '读取异常' : (checks.data?.length ?? '读取中')}
+            </summary>
+            <div className="max-h-52 scrollbar-sleek overflow-y-auto py-2">
+              <Checklists checks={checks} />
+            </div>
+          </details>
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -292,6 +299,7 @@ export function MeegleTasks({
           }
         >
           <MeegleBoard
+            defects={defects}
             checks={checks}
             key={board.partial ? 'partial' : 'full'}
             board={board}
@@ -339,6 +347,7 @@ export function MeegleTasks({
               </Button>
               {item ? (
                 <Requirement
+                  defects={defects}
                   checks={checks}
                   account={account}
                   space={space}

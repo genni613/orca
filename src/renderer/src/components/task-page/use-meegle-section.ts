@@ -7,7 +7,8 @@ type Snapshot<T> = Section<T> & { scope: string }
 export function useMeegleSection<T>(
   scope: string | undefined,
   load: (scope: string) => Promise<Result<T>>,
-  interval = 120000
+  interval = 120000,
+  revision = 0
 ): Section<T> {
   const [snapshot, setSnapshot] = useState<Snapshot<T>>()
   useEffect(() => {
@@ -64,6 +65,6 @@ export function useMeegleSection<T>(
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [scope, load, interval])
+  }, [scope, load, interval, revision])
   return snapshot && snapshot.scope === scope ? snapshot : {}
 }

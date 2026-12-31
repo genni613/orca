@@ -11,6 +11,17 @@ export type TestingChecklist = Pick<Item, 'id' | 'title' | 'status'> & {
   stories: string[]
 }
 
+export type Defect = Pick<Item, 'id' | 'title' | 'status'> & {
+  stories: string[]
+  mine: boolean
+  owners: string[]
+  url?: string
+  description: string
+}
+export function unresolved(bug: Defect) {
+  return ['OPEN', '未开始', '已确认', '重新打开', '挂起'].includes(bug.status)
+}
+
 export type Item = {
   id: string
   title: string
@@ -93,6 +104,8 @@ export type BotWorkspace = {
 }
 export type BotWorkspaceReport = { tracking: boolean; rows: BotWorkspace[]; incomplete?: boolean }
 export type MeegleApi = {
+  assignedDefects: (scope: string) => Promise<Result<Defect[]>>
+  linkedDefects: (scope: string) => Promise<Result<Defect[]>>
   checklists: (scope: string) => Promise<Result<TestingChecklist[]>>
   botWorkspaces: (scope: string, id: string) => Promise<Result<BotWorkspaceReport>>
   titles: (scope: string, keys: string[]) => Promise<Result<Record<string, string>>>

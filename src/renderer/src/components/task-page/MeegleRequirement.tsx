@@ -1,3 +1,4 @@
+import { DefectList, type Defects } from './MeegleDefects'
 import { Checklists, type Checks } from './MeegleTesting'
 import { MeegleGroup } from './MeegleGroup'
 import { useEffect, useRef, useState } from 'react'
@@ -80,6 +81,7 @@ function DocumentBody({ text }: { text: string }) {
 }
 
 export function Requirement({
+  defects,
   checks,
   account,
   space,
@@ -87,6 +89,7 @@ export function Requirement({
   docs,
   board
 }: {
+  defects?: Defects
   checks?: Checks
   account: string
   space: string
@@ -166,6 +169,16 @@ export function Requirement({
       <MeegleGroup account={account} space={space} scope={board.scope} id={item.id} />
       <MeegleProjects projects={projects} />
       {checks && <Checklists checks={checks} id={item.id} />}
+      {defects && (
+        <DefectList
+          defects={defects}
+          item={item}
+          board={board}
+          docs={docs}
+          projects={projects.context}
+          onTracked={projects.bot.refresh}
+        />
+      )}
       {!item.summaryDoc && (
         <>
           <h3 className="text-sm font-semibold">需求描述</h3>

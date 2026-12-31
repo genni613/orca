@@ -1,3 +1,4 @@
+import { DefectCount, type Defects } from './MeegleDefects'
 import { checkStatus, type Checks } from './MeegleTesting'
 import { useMeegleTitles } from './use-meegle-titles'
 import { useState } from 'react'
@@ -82,6 +83,7 @@ function schedule(item: Item, board: Board) {
   return { item, plan, today: !!plan && current(plan) }
 }
 export function MeegleBoard({
+  defects,
   checks,
   board,
   searching,
@@ -90,6 +92,7 @@ export function MeegleBoard({
   busy,
   more
 }: {
+  defects?: Defects
   checks?: Checks
   board: Board
   searching: boolean
@@ -278,6 +281,7 @@ export function MeegleBoard({
                           {checks?.error ? '（上次）' : ''}
                         </span>
                       )}
+                      {defects && <DefectCount section={defects} id={item.id} />}
                       {plan && (
                         <span
                           className={cn(

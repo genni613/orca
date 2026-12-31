@@ -136,6 +136,8 @@ const api = {
     }
   },
   meegle: {
+    assignedDefects: (scope) => ipcRenderer.invoke('meegle:assigned-defects', scope),
+    linkedDefects: (scope) => ipcRenderer.invoke('meegle:linked-defects', scope),
     checklists: (scope) => ipcRenderer.invoke('meegle:checklists', scope),
     titles: (scope, keys) => ipcRenderer.invoke('meegle:titles', scope, keys),
     botWorkspaces: (scope, id) => ipcRenderer.invoke('meegle:bot-workspaces', scope, id),
