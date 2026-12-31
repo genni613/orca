@@ -1,3 +1,4 @@
+import { AgentSummary, type Progress } from './MeegleAgents'
 import { DefectCount, type Defects } from './MeegleDefects'
 import { checkStatus, type Checks } from './MeegleTesting'
 import { useMeegleTitles } from './use-meegle-titles'
@@ -83,6 +84,7 @@ function schedule(item: Item, board: Board) {
   return { item, plan, today: !!plan && current(plan) }
 }
 export function MeegleBoard({
+  agents,
   defects,
   checks,
   board,
@@ -92,6 +94,7 @@ export function MeegleBoard({
   busy,
   more
 }: {
+  agents?: Map<string, Progress>
   defects?: Defects
   checks?: Checks
   board: Board
@@ -275,6 +278,7 @@ export function MeegleBoard({
                           </span>
                         ))}
                       </span>
+                      <AgentSummary progress={agents?.get(item.id)} />
                       {checkStatus(checks, item.id) && (
                         <span className="text-xs text-callout-important">
                           提测 · {checkStatus(checks, item.id)}

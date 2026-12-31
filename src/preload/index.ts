@@ -140,6 +140,7 @@ const api = {
     linkedDefects: (scope) => ipcRenderer.invoke('meegle:linked-defects', scope),
     checklists: (scope) => ipcRenderer.invoke('meegle:checklists', scope),
     titles: (scope, keys) => ipcRenderer.invoke('meegle:titles', scope, keys),
+    agentReports: (scope) => ipcRenderer.invoke('meegle:bot-workspaces', scope),
     botWorkspaces: (scope, id) => ipcRenderer.invoke('meegle:bot-workspaces', scope, id),
     bots: (scope, id) => ipcRenderer.invoke('meegle:bots', scope, id),
     handoff: (scope, id, bot, body) => ipcRenderer.invoke('meegle:handoff', scope, id, bot, body),

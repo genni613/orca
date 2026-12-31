@@ -1,3 +1,4 @@
+import { AgentDetails, type Progress } from './MeegleAgents'
 import { DefectList, type Defects } from './MeegleDefects'
 import { Checklists, type Checks } from './MeegleTesting'
 import { MeegleGroup } from './MeegleGroup'
@@ -81,6 +82,7 @@ function DocumentBody({ text }: { text: string }) {
 }
 
 export function Requirement({
+  progress,
   defects,
   checks,
   account,
@@ -89,6 +91,7 @@ export function Requirement({
   docs,
   board
 }: {
+  progress?: Progress
   defects?: Defects
   checks?: Checks
   account: string
@@ -97,7 +100,7 @@ export function Requirement({
   docs?: Prds
   board: Board
 }) {
-  const projects = useMeegleProjects(account, space, item.id, board.scope)
+  const projects = useMeegleProjects(account, space, item.id, board.scope, progress?.bot)
   const openModal = useAppStore((s) => s.openModal)
   const plans = board.week?.rows.filter((p) => p.id === item.id)
   return (
@@ -167,6 +170,7 @@ export function Requirement({
         ))}
       </div>
       <MeegleGroup account={account} space={space} scope={board.scope} id={item.id} />
+      {progress && <AgentDetails progress={progress} />}
       <MeegleProjects projects={projects} />
       {checks && <Checklists checks={checks} id={item.id} />}
       {defects && (

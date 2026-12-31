@@ -1,3 +1,4 @@
+import type { Progress } from './MeegleAgents'
 import { useBotWorkspaces } from './use-bot-workspaces'
 import { useState, useEffect } from 'react'
 import { GitBranch, Plus } from 'lucide-react'
@@ -25,8 +26,14 @@ import {
 } from './meegle-project-links'
 
 const empty: ProjectLink[] = []
-export function useMeegleProjects(account: string, space: string, id: string, scope: string) {
-  const bot = useBotWorkspaces(scope, id)
+export function useMeegleProjects(
+  account: string,
+  space: string,
+  id: string,
+  scope: string,
+  shared?: Progress['bot']
+) {
+  const bot = useBotWorkspaces(scope, id, shared)
   const key = projectKey(account, space, id)
   const links = useAppStore((s) => s.settings?.meegleProjectLinks?.[key] ?? empty)
   const repos = useAppStore((s) => s.repos)
@@ -296,7 +303,7 @@ export function MeegleProjects({ projects }: { projects: ReturnType<typeof useMe
           ) : (
             !bot.rows.length && (
               <p className="text-muted-foreground">
-                等待 Bot 创建并标记工作区，详情打开时自动检查。
+                等待 Bot 创建并标记工作区，看板可见时自动检查。
               </p>
             )
           )}

@@ -6,7 +6,7 @@ import { isTrustedUIRenderer } from './ui'
 import { registerAssistant, selectAssistantAccount } from './feishu-assistant'
 import { randomUUID } from 'node:crypto'
 import { registerMeegleHandoff } from './meegle-handoff'
-import { botWorkspaces } from '../meegle/bot-workspaces'
+import { botWorkspaces, agentReports } from '../meegle/bot-workspaces'
 import { localBots } from '../meegle/bot-handoff'
 import { ipcMain, shell, type WebContents } from 'electron'
 import { canWarm, connection, assertConnected } from '../meegle/connection'
@@ -236,15 +236,18 @@ export function registerMeegleHandlers(): void {
       return titles
     })
   )
-  ipcMain.handle('meegle:bot-workspaces', async ({ sender }, scope: string, id: string) => {
+  ipcMain.handle('meegle:bot-workspaces', async ({ sender }, scope: string, id?: string) => {
     try {
       const s = sessions.get(sender)
-      if (!s || typeof id !== 'string') {
+      if (!s || (id !== undefined && typeof id !== 'string')) {
         throw changed()
       }
       const owner = { key: s.account }
       sessionFor(sender, owner, scope, id)
-      const value = await botWorkspaces(s.account, s.space.key, id)
+      const value =
+        id === undefined
+          ? await agentReports(s.account, s.space.key, [...s.ids])
+          : await botWorkspaces(s.account, s.space.key, id)
       sessionFor(sender, owner, scope, id)
       return { value }
     } catch (error) {

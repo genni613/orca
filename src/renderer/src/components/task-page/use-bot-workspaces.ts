@@ -1,16 +1,18 @@
+import type { Progress } from './MeegleAgents'
 import { useEffect, useState } from 'react'
 import type { BotWorkspaceReport } from '../../../../shared/meegle'
 
 type Snapshot = { key: string; report?: BotWorkspaceReport; error?: string }
 
-export function useBotWorkspaces(scope: string, id: string) {
+export function useBotWorkspaces(scope: string, id: string, shared?: Progress['bot']) {
   const key = JSON.stringify([scope, id])
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [revision, setRevision] = useState(0)
   const refresh = () => setRevision((n) => n + 1)
+  const provided = !!shared
   useEffect(() => {
     const getWorkspaces = window.api?.meegle?.botWorkspaces
-    if (!getWorkspaces) {
+    if (provided || !getWorkspaces) {
       return
     }
     let stopped = false
@@ -57,9 +59,9 @@ export function useBotWorkspaces(scope: string, id: string) {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [key, scope, id, revision])
-  const current = snapshot?.key === key ? snapshot : undefined
-  const rows = current?.report?.rows ?? []
+  }, [key, scope, id, revision, provided])
+  const current = shared ?? (snapshot?.key === key ? snapshot : undefined)
+  const rows = current?.error ? [] : (current?.report?.rows ?? [])
   const context = rows.length
     ? [
         'Bot 实际工作区（与计划不同请先确认，勿自行切换分支）：',
@@ -69,7 +71,7 @@ export function useBotWorkspaces(scope: string, id: string) {
   return {
     rows,
     context,
-    refresh,
+    refresh: shared?.refresh ?? refresh,
     tracking: current?.report?.tracking,
     error: current?.error,
     incomplete: current?.report?.incomplete

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { botWorkspaces, prepareTracking } from './bot-workspaces'
+import { agentReports, botWorkspaces, prepareTracking } from './bot-workspaces'
 
 const cli = vi.hoisted(() => vi.fn())
 let root: string
@@ -65,4 +65,64 @@ it('requires the pinned bot, local host and matching Git evidence and keeps the 
     { repo: 'Demo', root: '/repo', path: '/w', bot: 'bot', branch: 'topic-2', base: '' }
   ])
   expect(cli).toHaveBeenCalledTimes(5)
+})
+
+it('lists once per board, scopes agent reads to verified worktrees and drops stale and unrelated activity', async () => {
+  const first = prepareTracking('a', 's', '1', 'bot')
+  const second = prepareTracking('a', 's', '2', 'bot')
+  await first.save()
+  await second.save()
+  const marker = (s: string) => s.match(/\[orca-meegle:[^\]]+\]/)?.[0]
+  const worktree = {
+    id: 'one',
+    repoId: 'repo',
+    hostId: 'local',
+    path: '/w',
+    branch: 'refs/heads/topic',
+    comment: marker(first.instructions),
+    botOwner: { botId: 'bot' },
+    git: { branch: 'refs/heads/topic', path: '/w' }
+  }
+  const row = {
+    hostId: 'local',
+    worktreeId: 'one',
+    paneKey: 'p',
+    agent: 'codex',
+    state: 'working',
+    updatedAt: Date.now(),
+    title: '检查分支',
+    lastAssistantMessage: 'private'
+  }
+  cli
+    .mockResolvedValueOnce({
+      worktrees: [
+        worktree,
+        { ...worktree, id: 'other', comment: `${worktree.comment}\n${marker(second.instructions)}` }
+      ]
+    })
+    .mockResolvedValueOnce({ worktree })
+    .mockResolvedValueOnce({ repos: [{ id: 'repo', path: '/repo', displayName: 'API' }] })
+    .mockResolvedValueOnce({
+      agents: [
+        row,
+        { ...row, hostId: 'ssh:1' },
+        { ...row, worktreeId: 'other' },
+        { ...row, updatedAt: 0 }
+      ]
+    })
+  const results = await agentReports('a', 's', ['1', '2', '3'])
+  expect(cli).toHaveBeenCalledTimes(4)
+  expect(cli).toHaveBeenLastCalledWith([
+    'agent',
+    'list',
+    '--worktree',
+    'id:one',
+    '--environment',
+    'local'
+  ])
+  expect(results['1'].rows[0].agents).toEqual([
+    { key: expect.any(String), name: 'codex', task: '检查分支', branch: 'topic', state: 'working' }
+  ])
+  expect(results['2']).toMatchObject({ incomplete: true, rows: [] })
+  expect(results['3']).toBeUndefined()
 })

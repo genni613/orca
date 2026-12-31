@@ -3,7 +3,13 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, isAbsolute } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-environment'
 import { isSafeGitRefName } from '../../shared/git-status-upstream-ref'
-import type { BotWorkspaceReport, BotWorkspace } from '../../shared/meegle'
+import { isFreshNonDoneAgentStatus } from '../../shared/agent-status-freshness'
+import type {
+  BotWorkspaceReport,
+  BotReports,
+  AgentActivity,
+  BotWorkspace
+} from '../../shared/meegle'
 import { digest } from './lark-documents'
 import { orcaCli } from './bot-handoff'
 
@@ -31,89 +37,158 @@ export function prepareTracking(account: string, space: string, id: string, bot:
   }
 }
 
-function marked(comment: unknown, marker: string) {
-  return (
-    typeof comment === 'string' && comment.split(/\r?\n/).some((line) => line.trim() === marker)
-  )
+const local = ['--environment', 'local']
+const lines = (comment: string) =>
+  comment
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^\[orca-meegle:[a-f0-9-]{36}\]$/.test(line))
+
+async function activities(id: string, branch: string): Promise<AgentActivity[]> {
+  const result = await orcaCli(['agent', 'list', '--worktree', `id:${id}`, ...local])
+  if (result.truncated || result.hostScope?.omittedHostIds?.length) {
+    throw new Error('Incomplete agent list')
+  }
+  const rows: AgentActivity[] = []
+  for (const row of result.agents) {
+    if (row.worktreeId !== id || row.hostId !== 'local' || typeof row.paneKey !== 'string') {
+      continue
+    }
+    const { state, updatedAt } = row
+    if (
+      state !== 'done' &&
+      (!['working', 'waiting', 'blocked'].includes(state) ||
+        !Number.isFinite(updatedAt) ||
+        !isFreshNonDoneAgentStatus({ state, updatedAt }))
+    ) {
+      continue
+    }
+    rows.push({
+      key: digest(JSON.stringify([id, row.paneKey])),
+      state: state === 'working' && row.workingMode === 'monitoring' ? 'monitoring' : state,
+      name: typeof row.agent === 'string' ? row.agent : 'Agent',
+      task: typeof row.title === 'string' ? row.title.slice(0, 160) : '',
+      branch
+    })
+  }
+  return rows
 }
 
-const local = ['--environment', 'local']
 export async function botWorkspaces(
   account: string,
   space: string,
   id: string
 ): Promise<BotWorkspaceReport> {
-  const folder = directory(account, space, id)
-  const tokens = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') {
-      return []
+  return (await agentReports(account, space, [id], false))[id] ?? { tracking: false, rows: [] }
+}
+
+export async function agentReports(
+  account: string,
+  space: string,
+  ids: string[],
+  withAgents = true
+): Promise<BotReports> {
+  const reports: BotReports = {}
+  const markers = new Map<string, { id: string; file: string }>()
+  for (const id of ids) {
+    const folder = directory(account, space, id)
+    const tokens = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') {
+        return []
+      }
+      throw error
+    })
+    for (const token of tokens) {
+      if (/^[a-f0-9-]{36}$/.test(token)) {
+        markers.set(tag(token), { id, file: join(folder, token) })
+        reports[id] = { tracking: true, rows: [], incomplete: false }
+      }
     }
-    throw error
-  })
-  const markers = new Map(tokens.filter((t) => /^[a-f0-9-]{36}$/.test(t)).map((t) => [tag(t), t]))
+  }
   if (!markers.size) {
-    return { tracking: false, rows: [] }
+    return reports
   }
   const list = await orcaCli(['worktree', 'list', '--limit', '200', ...local])
-  const rows: BotWorkspace[] = []
-  let incomplete = !!list.truncated
+  if (list.truncated) {
+    for (const report of Object.values(reports)) {
+      report.incomplete = true
+    }
+  }
   let catalog: { id: string; path: string; displayName: string }[] | undefined
   for (const candidate of list.worktrees) {
     if (
       candidate.hostId !== 'local' ||
       candidate.isMainWorktree ||
       candidate.isBare ||
-      typeof candidate.comment !== 'string'
+      typeof candidate.comment !== 'string' ||
+      typeof candidate.id !== 'string'
     ) {
       continue
     }
-    const marker = candidate.comment
-      .split(/\r?\n/)
-      .map((line: string) => line.trim())
-      .find((line: string) => markers.has(line))
-    const token = markers.get(marker)
-    if (!token) {
+    const tags = lines(candidate.comment)
+    const match = tags.map((t) => markers.get(t)).find(Boolean)
+    if (!match) {
       continue
     }
-    const bot = await readFile(join(folder, token), 'utf8')
-    const { worktree: w } = await orcaCli([
-      'worktree',
-      'show',
-      '--worktree',
-      `id:${candidate.id}`,
-      ...local
-    ])
-    if (
-      !w ||
-      w.hostId !== 'local' ||
-      w.id !== candidate.id ||
-      w.botOwner?.botId !== bot ||
-      !marked(w.comment, marker) ||
-      w.isMainWorktree ||
-      w.isBare ||
-      !isAbsolute(w.path) ||
-      !w.branch?.startsWith('refs/heads/') ||
-      !isSafeGitRefName(w.branch) ||
-      w.git?.branch !== w.branch ||
-      w.git.path !== w.path
-    ) {
-      incomplete = true
+    // A workspace tagged for another story (even outside this page) has ambiguous ownership.
+    if (tags.some((t) => markers.get(t)?.id !== match.id)) {
+      for (const t of tags) {
+        const receipt = markers.get(t)
+        if (receipt) {
+          reports[receipt.id].incomplete = true
+        }
+      }
       continue
     }
-    catalog ??= (await orcaCli(['repo', 'list', ...local])).repos
-    const repo = catalog?.find((r) => r.id === w.repoId)
-    if (!repo || !isAbsolute(repo.path)) {
-      incomplete = true
-      continue
+    const report = reports[match.id]
+    try {
+      const bot = await readFile(match.file, 'utf8')
+      const { worktree: w } = await orcaCli([
+        'worktree',
+        'show',
+        '--worktree',
+        `id:${candidate.id}`,
+        ...local
+      ])
+      if (
+        !w ||
+        w.hostId !== 'local' ||
+        w.id !== candidate.id ||
+        w.botOwner?.botId !== bot ||
+        w.comment !== candidate.comment ||
+        w.isMainWorktree ||
+        w.isBare ||
+        !isAbsolute(w.path) ||
+        !w.branch?.startsWith('refs/heads/') ||
+        !isSafeGitRefName(w.branch) ||
+        w.git?.branch !== w.branch ||
+        w.git.path !== w.path
+      ) {
+        report.incomplete = true
+        continue
+      }
+      catalog ??= (await orcaCli(['repo', 'list', ...local])).repos
+      const repo = catalog?.find((r) => r.id === w.repoId)
+      if (!repo || !isAbsolute(repo.path)) {
+        report.incomplete = true
+        continue
+      }
+      const branch = w.branch.slice('refs/heads/'.length)
+      const row: BotWorkspace = {
+        bot,
+        repo: repo.displayName,
+        root: repo.path,
+        path: w.path,
+        branch,
+        base: w.baseRef ?? ''
+      }
+      report.rows.push(row)
+      if (withAgents) {
+        row.agents = await activities(w.id, branch)
+      }
+    } catch {
+      report.incomplete = true
     }
-    rows.push({
-      bot,
-      repo: repo.displayName,
-      root: repo.path,
-      path: w.path,
-      branch: w.branch.slice('refs/heads/'.length),
-      base: w.baseRef ?? ''
-    })
   }
-  return { tracking: true, rows, incomplete }
+  return reports
 }

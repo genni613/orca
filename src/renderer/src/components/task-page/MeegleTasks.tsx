@@ -1,3 +1,4 @@
+import { useMeegleAgents } from './use-meegle-agents'
 import { MyDefects } from './MeegleDefects'
 import { useMeegleSection } from './use-meegle-section'
 import { Checklists } from './MeegleTesting'
@@ -218,6 +219,7 @@ export function MeegleTasks({
     )
   }
   const scope = board?.partial ? undefined : board?.scope
+  const agents = useMeegleAgents(account, space, board, api)
   const checks = useMeegleSection(scope, api.checklists)
   const assigned = useMeegleSection(scope, api.assignedDefects)
   const defects = useMeegleSection(scope, api.linkedDefects, 120000, board?.items.length)
@@ -299,6 +301,7 @@ export function MeegleTasks({
           }
         >
           <MeegleBoard
+            agents={agents}
             defects={defects}
             checks={checks}
             key={board.partial ? 'partial' : 'full'}
@@ -347,6 +350,7 @@ export function MeegleTasks({
               </Button>
               {item ? (
                 <Requirement
+                  progress={agents.get(selected)}
                   defects={defects}
                   checks={checks}
                   account={account}

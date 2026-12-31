@@ -1,3 +1,4 @@
+import type { DashboardCardDisplayState } from './dashboard-snapshot'
 export type ProjectLink = {
   repoId: string
   base: string
@@ -94,7 +95,16 @@ export type ConnectionAction =
   | 'cancel'
   | 'select'
 export type LocalBot = { id: string; name: string }
+export type AgentActivity = {
+  key: string
+  state: DashboardCardDisplayState
+  name: string
+  task: string
+  branch: string
+}
+export type BotReports = Record<string, BotWorkspaceReport>
 export type BotWorkspace = {
+  agents?: AgentActivity[]
   bot: string
   repo: string
   root: string
@@ -107,6 +117,7 @@ export type MeegleApi = {
   assignedDefects: (scope: string) => Promise<Result<Defect[]>>
   linkedDefects: (scope: string) => Promise<Result<Defect[]>>
   checklists: (scope: string) => Promise<Result<TestingChecklist[]>>
+  agentReports: (scope: string) => Promise<Result<BotReports>>
   botWorkspaces: (scope: string, id: string) => Promise<Result<BotWorkspaceReport>>
   titles: (scope: string, keys: string[]) => Promise<Result<Record<string, string>>>
   bots: (scope: string, id: string) => Promise<Result<LocalBot[]>>
