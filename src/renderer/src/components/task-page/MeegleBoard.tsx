@@ -1,3 +1,4 @@
+import { finished, workGroup, workOrder } from './meegle-work'
 import { AgentSummary, type Progress } from './MeegleAgents'
 import { DefectCount, type Defects } from './MeegleDefects'
 import { checkStatus, type Checks } from './MeegleTesting'
@@ -25,10 +26,15 @@ import { cn } from '@/lib/utils'
 import type { Board, Item, Plan } from '../../../../shared/meegle'
 
 const observer = /^(需求提出人|提出人|关注人|抄送人|观察者)$/
-const finished = /^(已完成|完成|已关闭|已取消|已终止|已废弃|已上线|已归档)$/
 const phases = [
   {
-    match: /研发中|开发中|实现中/,
+    match: /^(Agent 等我处理|待修 Bug|提测驳回)$/,
+    icon: Flag,
+    color: 'text-status-warning',
+    tint: 'bg-status-warning-background'
+  },
+  {
+    match: /研发中|开发中|实现中|Agent 工作中|待我开发/,
     icon: Code2,
     color: 'text-callout-note',
     tint: 'bg-callout-note/10'
@@ -40,7 +46,7 @@ const phases = [
     tint: 'bg-callout-important/10'
   },
   {
-    match: /排期|待开发|待研发/,
+    match: /排期|待开发|待研发|待进入开发/,
     icon: CalendarDays,
     color: 'text-status-warning',
     tint: 'bg-status-warning-background'
@@ -52,6 +58,12 @@ const phases = [
     tint: 'bg-status-success-background'
   },
   { match: /开始|待处理|待办/, icon: Flag, color: 'text-muted-foreground', tint: 'bg-muted' },
+  {
+    match: /^(已结束)$/,
+    color: 'text-muted-foreground',
+    tint: 'bg-muted',
+    icon: CheckCircle2
+  },
   {
     match: finished,
     icon: CheckCircle2,
@@ -81,7 +93,7 @@ function schedule(item: Item, board: Board) {
       Number(/研发|开发/.test(b.node)) - Number(/研发|开发/.test(a.node)) ||
       a.start.localeCompare(b.start)
   )[0]
-  return { item, plan, today: !!plan && current(plan) }
+  return { item, plans, plan, today: !!plan && current(plan) }
 }
 export function MeegleBoard({
   agents,
@@ -107,6 +119,8 @@ export function MeegleBoard({
   const [role, setRole] = useState(
     searching || board.items.some((i) => !i.roles) ? 'all' : 'active'
   )
+  const [mode, setMode] = useState('我的工作')
+  const personal = !searching && mode === '我的工作'
   const [view, setView] = useState(searching ? '全部' : '进行中')
   const items = [...new Map(board.items.map((i) => [i.id, i])).values()]
   const roles = [...new Set(items.flatMap((i) => i.roles ?? []))]
@@ -118,12 +132,20 @@ export function MeegleBoard({
     { label: '已结束', rows: mine.filter((r) => finished.test(r.item.status)) },
     { label: '全部', rows: mine }
   ]
-  const rows = views.find((v) => v.label === view)?.rows ?? []
+  const rows = (views.find((v) => v.label === view)?.rows ?? []).map((row) => ({
+    ...row,
+    group: personal
+      ? workGroup(row.item, row.plans, agents?.get(row.item.id), defects, checks)
+      : row.item.status,
+    testing: checkStatus(checks, row.item.id)
+  }))
   const titles = useMeegleTitles(
     board.scope,
     board.partial ? [] : rows.flatMap((r) => (r.item.prdTitle ? [] : (r.item.prdKeys ?? [])))
   )
-  const groups = [...new Set(rows.map((r) => r.item.status))].sort((a, b) => phase(a) - phase(b))
+  const groups = [...new Set(rows.map((r) => r.group))].sort((a, b) =>
+    personal ? workOrder.indexOf(a) - workOrder.indexOf(b) : phase(a) - phase(b)
+  )
   const compact = !!selected
   const grid = !compact && groups.length === 1 && rows.length > 1
   const todayDate = board.week?.today ?? ''
@@ -138,6 +160,22 @@ export function MeegleBoard({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {!compact && (
         <div className="flex flex-wrap items-center gap-2">
+          {!searching && (
+            <div className="flex items-center gap-1" role="group" aria-label="看板分组">
+              {['我的工作', '飞书阶段'].map((label) => (
+                <Button
+                  type="button"
+                  size="sm"
+                  key={label}
+                  variant={mode === label ? 'secondary' : 'ghost'}
+                  aria-pressed={mode === label}
+                  onClick={() => setMode(label)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
           <Select value={role} onValueChange={setRole}>
             <SelectTrigger aria-label="我的角色">
               <SelectValue />
@@ -175,6 +213,12 @@ export function MeegleBoard({
           {more}
         </div>
       )}
+      {!compact && (checks?.error || defects?.error) && (
+        <p className="text-xs text-status-warning" role="status">
+          {[checks?.error && '提测清单', defects?.error && '关联缺陷'].filter(Boolean).join('、')}
+          读取异常，旧数据不参与分组。
+        </p>
+      )}
       {missingToday && (
         <p className="text-xs text-muted-foreground">
           今天还有排期未匹配到已加载的需求，请加载更多或核对角色。
@@ -199,7 +243,7 @@ export function MeegleBoard({
           {groups.map((status) => {
             const { icon: Icon, color, tint } = phases[phase(status)]
             const cards = rows
-              .filter((r) => r.item.status === status)
+              .filter((r) => r.group === status)
               .sort(
                 (a, b) =>
                   Number(b.today) - Number(a.today) ||
@@ -230,7 +274,7 @@ export function MeegleBoard({
                     grid && 'grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-x-2'
                   )}
                 >
-                  {cards.map(({ item, plan, today }) => (
+                  {cards.map(({ item, plan, today, testing }) => (
                     <button
                       type="button"
                       key={item.id}
@@ -247,6 +291,7 @@ export function MeegleBoard({
                     >
                       <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground">
                         <span className={cn('size-2 rounded-full bg-current', color)} />#{item.id}
+                        {personal && <span className="truncate">{item.status || '状态未知'}</span>}
                         {today && (
                           <span className="ml-auto rounded-md bg-status-warning-background px-1.5 py-0.5 font-semibold text-status-warning">
                             今日排期
@@ -279,9 +324,9 @@ export function MeegleBoard({
                         ))}
                       </span>
                       <AgentSummary progress={agents?.get(item.id)} />
-                      {checkStatus(checks, item.id) && (
+                      {testing && (
                         <span className="text-xs text-callout-important">
-                          提测 · {checkStatus(checks, item.id)}
+                          提测 · {testing}
                           {checks?.error ? '（上次）' : ''}
                         </span>
                       )}
